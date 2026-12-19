@@ -59,7 +59,7 @@ Rack's audio engine cannot run at video rates, so Theia does not push video down
 | [Soften](docs/manual.md#soften) | Horizontal softener / edge enhancer. |
 | [Bent](docs/manual.md#bent) | Overdriven, misbehaving enhancer. |
 | [Feedback](docs/manual.md#feedback) | Previous frame with zoom, rotate, shift. |
-| [Source](docs/manual.md#source) | Still image or looping video file (right-click to load). Video needs ffmpeg and plays without its audio. |
+| [Source](docs/manual.md#source) | Still image, looping video file or live Spout input (right-click to select). Video needs ffmpeg and plays without its audio. |
 | [Polar](docs/manual.md#polar) | Angle and radius ramps with movable centre and repeats. |
 | [Shapes](docs/manual.md#shapes) | Diamond-to-circle-to-square shape with soft edge and gradient; accepts external ramps. |
 | [Drift](docs/manual.md#drift) | Ramps that scroll at a set speed. |
@@ -97,7 +97,7 @@ Needs the Rack 2 SDK.
 make RACK_DIR=/path/to/Rack-SDK install
 ```
 
-For optional Windows x64 Spout output, run the following in MSYS2 with curl, unzip and coreutils installed. The script verifies the SDK archive before extracting it. Pass a local SDK zip as the first argument for an offline build.
+For optional Windows x64 Spout input and output, run the following in MSYS2 with curl, unzip and coreutils installed. The script verifies the SDK archive before extracting it. Pass a local SDK zip as the first argument for an offline build.
 
 ```sh
 bash get-spout.sh
@@ -105,7 +105,7 @@ make RACK_DIR=/path/to/Rack-SDK clean
 make RACK_DIR=/path/to/Rack-SDK dist
 ```
 
-Install the complete `.vcvplugin` from `dist/`. The sender needs the bundled `dep/spout/SpoutLibrary.dll`. Without the SDK, a clean checkout still builds and Output reports that Spout is unavailable. The Windows CI artifact `win-x64-spout` includes the packaged sender. VCV Library builds would need to enable this dependency separately.
+Install the complete `.vcvplugin` from `dist/`. Both directions need the bundled `dep/spout/SpoutLibrary.dll`. Without the SDK, a clean checkout still builds and Output reports that Spout is unavailable. The Windows CI artifact `win-x64-spout` includes the packaged sender. VCV Library builds would need to enable this dependency separately.
 
 Syphon output is optional and only for local Intel-Mac builds: run `./get-syphon.sh` once, then build. Builds without it (including VCV Library builds) leave the SYPHON button inactive.
 
@@ -113,6 +113,6 @@ Syphon output is optional and only for local Intel-Mac builds: run `./get-syphon
 
 GPL-3.0-or-later. See LICENSE.txt.
 
-The Windows sender uses [Spout 2.007.018](https://github.com/leadedge/Spout2/releases/tag/2.007.018) by Lynn Jarvis. The package includes its BSD license in `dep/spout/LICENSE.txt`.
+Windows video sharing uses [Spout 2.007.018](https://github.com/leadedge/Spout2/releases/tag/2.007.018) by Lynn Jarvis. The package includes its BSD license in `dep/spout/LICENSE.txt`.
 
 The optional Syphon framework fetched by `get-syphon.sh` is the Syphon SDK 5 from https://github.com/Syphon/Syphon-Framework, under its own BSD-style license (see the framework's headers).

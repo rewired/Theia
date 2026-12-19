@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Source can receive a named Spout feed on Windows x64, with automatic reconnection and optional vertical flip.
 - Output can send video over Spout on Windows x64 when built with the optional Spout SDK.
 
 ## 2.1.0

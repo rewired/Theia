@@ -761,7 +761,11 @@ Tips
 
 <img src="modules/Image.png" alt="Source panel" height="380" align="right">
 
-Plays a still image or a looping video file.
+Plays a still image, a looping video file or a live Spout feed (Windows x64 with the optional SDK).
+
+For live input, start a Spout sender on this PC. Right-click Source, open **Spout input** and select its name. For example, connect a moving pattern to Signal Cult Video Send and select **Signal Cult**. Patch Source R, G and B into Output and match Sync to the sender format. The picture should follow the pattern. Try changing ZOOM or patching Y alone to Output R for monochrome.
+
+Source remembers the sender name and **Flip Spout vertically** setting. Leave flip off for Signal Cult Video Send. If the sender stops, Source shows **Waiting**, outputs black and reconnects when the same name returns. Reopen the submenu to refresh the list. Choose **Clear** to disconnect, or load a file to replace the live source. Spout carries video only. Source keeps its usual cover fit, so different aspect ratios may crop the picture. Avoid routing a sender back into its own input.
 
 Controls
 - **ZOOM, X, Y**

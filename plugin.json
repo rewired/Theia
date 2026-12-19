@@ -214,7 +214,7 @@
     {
       "slug": "Image",
       "name": "Source",
-      "description": "Still image and video file source with RGB and luma outputs",
+      "description": "Image, video file and optional Spout source with RGB and luma outputs",
       "tags": [
         "Visual",
         "Sampler"

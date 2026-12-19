@@ -3,6 +3,10 @@
 #include "Video.hpp"
 #include "Recorder.hpp"
 #include <osdialog.h>
+#include <cstring>
+#if defined THEIA_SPOUT
+#include "SpoutReceiver.hpp"
+#endif
 
 using namespace theia;
 
@@ -203,7 +207,17 @@ struct StillImage : TheiaModule {
 
 	// UI-thread state
 	std::string path;
+	std::string spoutName;
+	bool spoutFlip = false;
 	bool pathDirty = false;
+	std::string spoutStatus;
+
+	void selectSource(std::string file, std::string sender = "") {
+		path = file;
+		spoutName = sender;
+		spoutFlip = false;
+		pathDirty = true;
+	}
 	unsigned tex = 0;
 	int imgW = 1, imgH = 1;
 	float sx = 1.f, sy = 1.f;
@@ -265,19 +279,36 @@ struct StillImage : TheiaModule {
 	json_t* dataToJson() override {
 		json_t* rootJ = json_object();
 		json_object_set_new(rootJ, "path", json_string(path.c_str()));
+		if (!spoutName.empty()) {
+			json_object_set_new(rootJ, "spoutSender", json_string(spoutName.c_str()));
+			json_object_set_new(rootJ, "spoutFlip", json_boolean(spoutFlip));
+		}
 		return rootJ;
 	}
 
 	void dataFromJson(json_t* rootJ) override {
-		json_t* pathJ = json_object_get(rootJ, "path");
-		if (pathJ) {
-			path = json_string_value(pathJ);
-			pathDirty = true;
-		}
+		auto file = json_string_value(json_object_get(rootJ, "path"));
+		auto sender = json_string_value(json_object_get(rootJ, "spoutSender"));
+		if (sender && *sender && std::strlen(sender) < 256)
+			selectSource("", sender);
+		else
+			selectSource(file ? file : "");
+		spoutFlip = json_is_true(json_object_get(rootJ, "spoutFlip"));
 	}
 };
 
 struct ImageWidget : TheiaWidget {
+#if defined THEIA_SPOUT
+	SpoutReceiver receiver;
+
+	void onContextDestroy(const ContextDestroyEvent& e) override {
+		receiver.close();
+		auto m = dynamic_cast<StillImage*>(module);
+		if (m && !m->spoutName.empty())
+			m->tex = 0;
+		TheiaWidget::onContextDestroy(e);
+	}
+#endif
 	int img = -1;
 	GLuint videoTex = 0;
 	int videoW = 0, videoH = 0;
@@ -291,6 +322,8 @@ struct ImageWidget : TheiaWidget {
 		d->color = ACC_SPACE;
 		d->size = 7.5f;
 		d->text = [module]() {
+			if (module && !module->spoutName.empty())
+				return module->spoutStatus;
 			if (!module || module->path.empty())
 				return std::string("right-click: load");
 			if (module->videoFailed)
@@ -314,6 +347,9 @@ struct ImageWidget : TheiaWidget {
 	}
 
 	void unload(StillImage* m) {
+#if defined THEIA_SPOUT
+		receiver.close();
+#endif
 		reader.stop();
 		readerFps = 0.0;
 		if (m) {
@@ -384,6 +420,27 @@ struct ImageWidget : TheiaWidget {
 				}
 			}
 		}
+		if (m && !m->spoutName.empty()) {
+#if defined THEIA_SPOUT
+			if (m->isBypassed()) {
+				receiver.close();
+				m->tex = 0;
+				m->spoutStatus = "Spout paused";
+			}
+			else {
+				m->tex = receiver.receive(m->spoutName, m->spoutFlip);
+				if (m->tex) {
+					m->imgW = receiver.width;
+					m->imgH = receiver.height;
+					m->spoutStatus = "Spout: " + m->spoutName;
+				}
+				else
+					m->spoutStatus = receiver.error ? receiver.error : "Waiting: " + m->spoutName;
+			}
+#else
+			m->spoutStatus = "Spout unavailable";
+#endif
+		}
 		if (m && m->isVideo && !m->videoFailed) {
 			// (re)start the decoder at the patch frame rate
 			if (readerFps != m->patchFps) {
@@ -423,17 +480,40 @@ struct ImageWidget : TheiaWidget {
 			char* p = osdialog_file(OSDIALOG_OPEN, NULL, NULL, filters);
 			osdialog_filters_free(filters);
 			if (p) {
-				m->path = p;
-				m->pathDirty = true;
+				m->selectSource(p);
 				std::free(p);
 			}
 		}));
+#if defined THEIA_SPOUT
+		menu->addChild(createSubmenuItem("Spout input", m->spoutName, [m](ui::Menu* sub) {
+			SpoutApi list;
+			if (auto error = list.open()) {
+				sub->addChild(createMenuLabel(error));
+				return;
+			}
+			int count = list.api->GetSenderCount();
+			if (!count)
+				sub->addChild(createMenuLabel("No active senders"));
+			for (int i = 0; i < count; ++i) {
+				char buffer[256] = {};
+				if (!list.api->GetSender(i, buffer, sizeof(buffer)))
+					continue;
+				std::string name(buffer);
+				sub->addChild(createCheckMenuItem(name, "", [m, name]() {
+					return m->spoutName == name;
+				}, [m, name]() { m->selectSource("", name); }));
+			}
+		}));
+		if (!m->spoutName.empty())
+			menu->addChild(createCheckMenuItem("Flip Spout vertically", "", [m]() {
+				return m->spoutFlip;
+			}, [m]() { m->spoutFlip = !m->spoutFlip; }));
+#endif
 		menu->addChild(createMenuItem("Restart video", "", [m]() {
 			m->pathDirty = true;
 		}, !m->isVideo));
 		menu->addChild(createMenuItem("Clear", "", [m]() {
-			m->path = "";
-			m->pathDirty = true;
+			m->selectSource("");
 		}));
 	}
 };

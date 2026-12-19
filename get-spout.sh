@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Optional Windows x64 sender. An existing SDK zip can be supplied for offline builds.
+# Optional Windows x64 input and output. An existing SDK zip can be supplied for offline builds.
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p dep

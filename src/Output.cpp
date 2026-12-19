@@ -1,4 +1,5 @@
 #include "Theia.hpp"
+#include "GLStateGuard.hpp"
 #include "Widgets.hpp"
 #include "Recorder.hpp"
 #include <osdialog.h>
@@ -127,25 +128,6 @@ struct TheiaOutput : TheiaModule {
 };
 
 // ---------------------------------------------------------------- GL helpers
-
-/** Saves and restores the GL state Rack and NanoVG rely on around our raw GL work. */
-struct GLStateGuard {
-	GLint fbo = 0, prog = 0, activeTex = 0;
-	GLStateGuard() {
-		glGetIntegerv(GL_FRAMEBUFFER_BINDING, &fbo);
-		glGetIntegerv(GL_CURRENT_PROGRAM, &prog);
-		glGetIntegerv(GL_ACTIVE_TEXTURE, &activeTex);
-		glPushAttrib(GL_ALL_ATTRIB_BITS);
-		glPushClientAttrib(GL_CLIENT_ALL_ATTRIB_BITS);
-	}
-	~GLStateGuard() {
-		glPopClientAttrib();
-		glPopAttrib();
-		glUseProgram(prog);
-		glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-		glActiveTexture(activeTex);
-	}
-};
 
 static GLuint compileShader(GLenum type, const std::string& src, std::string& log) {
 	GLuint s = glCreateShader(type);
@@ -878,12 +860,12 @@ struct TheiaDisplay : widget::Widget {
 		bool wantShare = module->params[TheiaOutput::SHARE_PARAM].getValue() > 0.5f;
 #if defined THEIA_SPOUT
 		if (!wantShare || module->isBypassed()) {
-			if (spout.sender) {
+			if (spout.api) {
 				GLStateGuard guard;
 				spout.close();
 			}
 		}
-		else if (newFrame || !spout.sender) {
+		else if (newFrame || !spout.api) {
 			GLStateGuard guard;
 			glActiveTexture(GL_TEXTURE0);
 			glBindFramebuffer(GL_FRAMEBUFFER, 0);
