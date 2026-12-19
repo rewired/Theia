@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Output can send video over Spout on Windows x64 when built with the optional Spout SDK.
+
 ## 2.1.0
 
 Saved patches from 2.0.0 open unchanged: no jack was renumbered and no module changed width.

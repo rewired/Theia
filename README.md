@@ -1,6 +1,6 @@
 # Theia
 
-Analog-style video synthesis for VCV Rack 2. Patch video the way you patch audio: sync, ramps, oscillators, keyers, mixers and colour processors, then send the picture to a window, a second display, Syphon or a video file.
+Analog-style video synthesis for VCV Rack 2. Patch video the way you patch audio: sync, ramps, oscillators, keyers, mixers and colour processors, then send the picture to a window, a second display, Spout, Syphon or a video file.
 
 Theia is an original implementation. The module set follows the functions found in open DIY video synthesizer designs (the LZX Industries Cadet series and Syntonie's modules), but it uses no LZX or Syntonie names, artwork or circuit files, and is not affiliated with either.
 
@@ -38,7 +38,7 @@ Rack's audio engine cannot run at video rates, so Theia does not push video down
 | Module | Function |
 |---|---|
 | [Sync](docs/manual.md#sync) | Format master (720p, 1080p, NTSC, PAL, 4:3, square, vertical) and frame-locked CV outputs. Without one, the patch runs at 720p60. |
-| [Output](docs/manual.md#output) | RGB encoder, monitor, output window, fullscreen, Syphon, recording. Only R patched = monochrome. THRU jacks pass the finished picture (R, G, B and black-and-white) on for more processing and a second Output. |
+| [Output](docs/manual.md#output) | RGB encoder, monitor, output window, fullscreen, Spout, Syphon, recording. Only R patched = monochrome. THRU jacks pass the finished picture (R, G, B and black-and-white) on for more processing and a second Output. |
 | [Ramps](docs/manual.md#ramps) | H and V ramps, inverted and triangle versions, phase shift. |
 | [VCO](docs/manual.md#vco) | Video oscillator: low, vertical (frame-rate) and horizontal (line-rate) ranges; free, V or H sync; sine, triangle, ramp, pulse. FM input: CV changes frequency, video modulates phase. |
 | [Quad](docs/manual.md#quad) | Quadrature oscillator, four phases. |
@@ -85,6 +85,7 @@ All on the Output module:
 
 - **WINDOW** opens a separate output window. Drag it to any display, including a virtual one. OBS can capture it as a window.
 - **FULLSCREEN** fills the display chosen in the right-click menu. Press F or Esc in the output window to toggle.
+- **SPOUT** (Windows x64, optional build) shares the final picture with local Spout receivers. Select the sender shown on Output, usually **Theia**.
 - **SYPHON** (macOS) publishes a server named "Theia". In OBS add a *Syphon Client* source; VDMX, Resolume, MadMapper and TouchDesigner see it too.
 - **RECORD** writes H.264 `.mp4` or ProRes `.mov` (right-click to choose), with the audio patched into AUDIO L/R. Recording needs `ffmpeg` on the machine (`brew install ffmpeg` on macOS). Files go to `Movies/Theia` (or `Videos/Theia`) unless you choose another folder.
 
@@ -96,10 +97,22 @@ Needs the Rack 2 SDK.
 make RACK_DIR=/path/to/Rack-SDK install
 ```
 
+For optional Windows x64 Spout output, run the following in MSYS2 with curl, unzip and coreutils installed. The script verifies the SDK archive before extracting it. Pass a local SDK zip as the first argument for an offline build.
+
+```sh
+bash get-spout.sh
+make RACK_DIR=/path/to/Rack-SDK clean
+make RACK_DIR=/path/to/Rack-SDK dist
+```
+
+Install the complete `.vcvplugin` from `dist/`. The sender needs the bundled `dep/spout/SpoutLibrary.dll`. Without the SDK, a clean checkout still builds and Output reports that Spout is unavailable. The Windows CI artifact `win-x64-spout` includes the packaged sender. VCV Library builds would need to enable this dependency separately.
+
 Syphon output is optional and only for local Intel-Mac builds: run `./get-syphon.sh` once, then build. Builds without it (including VCV Library builds) leave the SYPHON button inactive.
 
 ## License
 
 GPL-3.0-or-later. See LICENSE.txt.
+
+The Windows sender uses [Spout 2.007.018](https://github.com/leadedge/Spout2/releases/tag/2.007.018) by Lynn Jarvis. The package includes its BSD license in `dep/spout/LICENSE.txt`.
 
 The optional Syphon framework fetched by `get-syphon.sh` is the Syphon SDK 5 from https://github.com/Syphon/Syphon-Framework, under its own BSD-style license (see the framework's headers).

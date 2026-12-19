@@ -24,7 +24,7 @@ jobs:
           name: lin-x64
           path: dist/*.vcvplugin
 
-  # Compile-and-link check only. Release builds come from the VCV Library's own toolchain.
+  # Keep the dependency-free check and package an optional Spout build for testing.
   windows:
     runs-on: windows-latest
     defaults:
@@ -37,7 +37,7 @@ jobs:
           msystem: MINGW64
           # inherit the runner's PATH so its preinstalled jq is a fallback
           path-type: inherit
-          install: make tar unzip zip zstd mingw-w64-x86_64-gcc
+          install: make tar unzip zip zstd curl mingw-w64-x86_64-gcc
       - name: Make sure jq is available
         run: |
           command -v jq || pacman -S --noconfirm --needed jq || pacman -S --noconfirm --needed mingw-w64-x86_64-jq
@@ -52,6 +52,18 @@ jobs:
         with:
           name: win-x64
           path: plugin.dll
+      - name: Package with Spout
+        run: |
+          bash get-spout.sh
+          make RACK_DIR="$HOME/Rack-SDK" clean
+          make RACK_DIR="$HOME/Rack-SDK" dist
+          test -s dist/Theia/dep/spout/SpoutLibrary.dll
+          test -s dist/Theia/dep/spout/LICENSE.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: win-x64-spout
+          path: dist/*.vcvplugin
+          if-no-files-found: error
 
   # Both Mac architectures in one job, so a push needs only one macOS runner
   # (they are the scarcest and a second one can sit in the queue until it times out).

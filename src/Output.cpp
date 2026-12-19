@@ -3,6 +3,10 @@
 #include "Recorder.hpp"
 #include <osdialog.h>
 
+#if defined THEIA_SPOUT
+#include "SpoutSender.hpp"
+#endif
+
 using namespace theia;
 
 #if defined THEIA_SYPHON
@@ -16,10 +20,10 @@ void theiaSyphonDestroy(void* server);
 // ---------------------------------------------------------------- module
 
 struct TheiaOutput : TheiaModule {
-	enum ParamId { WINDOW_PARAM, FULL_PARAM, REC_PARAM, SYPHON_PARAM, PARAMS_LEN };
+	enum ParamId { WINDOW_PARAM, FULL_PARAM, REC_PARAM, SHARE_PARAM, PARAMS_LEN };
 	enum InputId { R_INPUT, G_INPUT, B_INPUT, L_INPUT, RIGHT_INPUT, INPUTS_LEN };
 	enum OutputId { R_OUTPUT, G_OUTPUT, B_OUTPUT, Y_OUTPUT, OUTPUTS_LEN };
-	enum LightId { WINDOW_LIGHT, FULL_LIGHT, REC_LIGHT, SYPHON_LIGHT, LIGHTS_LEN };
+	enum LightId { WINDOW_LIGHT, FULL_LIGHT, REC_LIGHT, SHARE_LIGHT, LIGHTS_LEN };
 
 	AudioRing audioRing;
 	std::atomic<bool> audioOn{false};
@@ -36,7 +40,11 @@ struct TheiaOutput : TheiaModule {
 		configSwitch(WINDOW_PARAM, 0.f, 1.f, 0.f, "Output window", {"Closed", "Open"});
 		configSwitch(FULL_PARAM, 0.f, 1.f, 0.f, "Fullscreen (F or Esc in the output window)", {"Off", "On"});
 		configSwitch(REC_PARAM, 0.f, 1.f, 0.f, "Record to file", {"Stopped", "Recording"});
-		configSwitch(SYPHON_PARAM, 0.f, 1.f, 0.f, "Syphon server (macOS)", {"Off", "On"});
+#if defined ARCH_WIN
+		configSwitch(SHARE_PARAM, 0.f, 1.f, 0.f, "Spout sender (Windows)", {"Off", "On"});
+#else
+		configSwitch(SHARE_PARAM, 0.f, 1.f, 0.f, "Syphon server (macOS)", {"Off", "On"});
+#endif
 		configInput(R_INPUT, "Red (alone: monochrome)");
 		configInput(G_INPUT, "Green");
 		configInput(B_INPUT, "Blue");
@@ -80,13 +88,17 @@ struct TheiaOutput : TheiaModule {
 		lights[WINDOW_LIGHT].setBrightness(params[WINDOW_PARAM].getValue());
 		lights[FULL_LIGHT].setBrightness(params[FULL_PARAM].getValue());
 		lights[REC_LIGHT].setBrightness(params[REC_PARAM].getValue());
-		lights[SYPHON_LIGHT].setBrightness(params[SYPHON_PARAM].getValue());
+		lights[SHARE_LIGHT].setBrightness(params[SHARE_PARAM].getValue());
 	}
 
 	void paramsFromJson(json_t* rootJ) override {
 		Module::paramsFromJson(rootJ);
 		// never start recording just because a patch was opened
 		params[REC_PARAM].setValue(0.f);
+#if defined ARCH_WIN
+		// Loading a patch (including a Mac patch with Syphon on) must not start sharing.
+		params[SHARE_PARAM].setValue(0.f);
+#endif
 	}
 
 	json_t* dataToJson() override {
@@ -763,13 +775,24 @@ struct TheiaDisplay : widget::Widget {
 	std::vector<uint8_t> pixels;
 	int img[2] = {-1, -1};
 	GLuint imgTex[2] = {0, 0};
+#if defined THEIA_SPOUT
+	SpoutSender spout;
+
+	void onContextDestroy(const ContextDestroyEvent& e) override {
+		spout.close();
+		Widget::onContextDestroy(e);
+	}
+#elif defined THEIA_SYPHON
 	void* syphon = NULL;
+#endif
 	std::string note;
 
 	~TheiaDisplay() {
 		rec.stop();
 		ow.close();
-#if defined THEIA_SYPHON
+#if defined THEIA_SPOUT
+		spout.close();
+#elif defined THEIA_SYPHON
 		if (syphon)
 			theiaSyphonDestroy(syphon);
 #endif
@@ -801,6 +824,10 @@ struct TheiaDisplay : widget::Widget {
 		std::string m = rec.getMessage();
 		if (!m.empty())
 			return m;
+#if defined THEIA_SPOUT
+		if (!spout.name.empty())
+			return string::f("Spout: %s  %dx%d", spout.name.c_str(), r.w, r.h);
+#endif
 		if (!note.empty())
 			return note;
 		return string::f("%dx%d  %.2f fps", r.w, r.h, r.fps);
@@ -847,12 +874,30 @@ struct TheiaDisplay : widget::Widget {
 			ow.present(r.tex[r.cur], r.w, r.h, module->vsync);
 		}
 
-		// --- Syphon
-		bool wantSyphon = module->params[TheiaOutput::SYPHON_PARAM].getValue() > 0.5f;
-#if defined THEIA_SYPHON
-		if (wantSyphon && !syphon)
+		// --- live video sharing
+		bool wantShare = module->params[TheiaOutput::SHARE_PARAM].getValue() > 0.5f;
+#if defined THEIA_SPOUT
+		if (!wantShare || module->isBypassed()) {
+			if (spout.sender) {
+				GLStateGuard guard;
+				spout.close();
+			}
+		}
+		else if (newFrame || !spout.sender) {
+			GLStateGuard guard;
+			glActiveTexture(GL_TEXTURE0);
+			glBindFramebuffer(GL_FRAMEBUFFER, 0);
+			note.clear();
+			if (const char* error = spout.publish(r.tex[r.cur], r.w, r.h)) {
+				spout.close();
+				module->params[TheiaOutput::SHARE_PARAM].setValue(0.f);
+				note = error;
+			}
+		}
+#elif defined THEIA_SYPHON
+		if (wantShare && !syphon)
 			syphon = theiaSyphonCreate("Theia");
-		if (!wantSyphon && syphon) {
+		if (!wantShare && syphon) {
 			theiaSyphonDestroy(syphon);
 			syphon = NULL;
 		}
@@ -861,9 +906,13 @@ struct TheiaDisplay : widget::Widget {
 			theiaSyphonPublish(syphon, r.tex[r.cur], r.w, r.h);
 		}
 #else
-		if (wantSyphon) {
-			module->params[TheiaOutput::SYPHON_PARAM].setValue(0.f);
+		if (wantShare) {
+			module->params[TheiaOutput::SHARE_PARAM].setValue(0.f);
+#if defined ARCH_WIN
+			note = "Spout is not in this build";
+#else
 			note = "Syphon is not in this build";
+#endif
 		}
 #endif
 
@@ -967,7 +1016,11 @@ struct OutputWidget : TheiaWidget {
 		latch<WhiteLight>(col(0, 4), 85.f, TheiaOutput::WINDOW_PARAM, TheiaOutput::WINDOW_LIGHT, "WINDOW");
 		latch<WhiteLight>(col(1, 4), 85.f, TheiaOutput::FULL_PARAM, TheiaOutput::FULL_LIGHT, "FULLSCREEN");
 		latch<RedLight>(col(2, 4), 85.f, TheiaOutput::REC_PARAM, TheiaOutput::REC_LIGHT, "RECORD");
-		latch<GreenLight>(col(3, 4), 85.f, TheiaOutput::SYPHON_PARAM, TheiaOutput::SYPHON_LIGHT, "SYPHON");
+#if defined ARCH_WIN
+		latch<GreenLight>(col(3, 4), 85.f, TheiaOutput::SHARE_PARAM, TheiaOutput::SHARE_LIGHT, "SPOUT");
+#else
+		latch<GreenLight>(col(3, 4), 85.f, TheiaOutput::SHARE_PARAM, TheiaOutput::SHARE_LIGHT, "SYPHON");
+#endif
 		divider(94.f);
 		const float by = 108.5f;
 		in(col(0, 9), by, TheiaOutput::R_INPUT, "R");

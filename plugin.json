@@ -25,7 +25,7 @@
     {
       "slug": "Output",
       "name": "Output",
-      "description": "RGB encoder and monitor with output window, fullscreen, Syphon and video recording",
+      "description": "RGB encoder and monitor with output window, fullscreen, optional Spout or Syphon and video recording",
       "tags": [
         "Visual",
         "Recording"

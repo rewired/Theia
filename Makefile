@@ -15,6 +15,12 @@ SOURCES += $(wildcard src/*.cpp)
 # on Mac and Linux those symbols resolve from the Rack process at load time.
 ifdef ARCH_WIN
 	LDFLAGS += -lopengl32
+ifdef ARCH_X64
+ifneq (,$(wildcard dep/spout/SpoutLibrary.h))
+	FLAGS += -DTHEIA_SPOUT
+	DISTRIBUTABLES += dep/spout/SpoutLibrary.dll dep/spout/LICENSE.txt
+endif
+endif
 endif
 
 # Syphon output: optional, for local Intel-Mac builds only. It is switched on when

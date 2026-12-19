@@ -76,6 +76,8 @@ Controls
 - **WINDOW**: opens a separate output window you can drag to any display.
 - **FULLSCREEN**: fills the display chosen in the right-click menu. F or Esc in the output window toggles it.
 - **RECORD**: records to a video file. The status line under the screen shows the time and the saved file name.
+- **SPOUT** (Windows x64 with the optional SDK) sends the final picture at the Sync resolution to other applications on the same PC. Switch it on, then select **Theia** in a Spout receiver. A second Output gets its own name, such as **Theia_1**. Check the status line before recording. The output window can stay closed. Spout carries video only.
+- Turn **SPOUT** off to remove the sender. Bypassing Output pauses sharing until you unbypass it. When you reopen a patch on Windows, turn sharing on again. If the switch turns itself off, check the status line and install the full Spout-enabled package.
 - **SYPHON**: publishes the picture to other Mac apps (local Intel-Mac builds only).
 - **Right-click menu**: fullscreen display, VSync, codec (H.264 or ProRes), recordings folder, ffmpeg location.
 
@@ -88,7 +90,7 @@ Outputs
 - **THRU OUT B+W**: the finished picture in black and white.
 
 Tips
-- A patch can have several Output modules, each with its own window, recording and Syphon feed. Patch one Output's THRU jacks through more modules into the next (see Two outputs).
+- A patch can have several Output modules, each with its own window, recording and Spout or Syphon feed. Patch one Output's THRU jacks through more modules into the next (see Two outputs).
 - Recording needs ffmpeg installed on the computer. Files go to Movies/Theia (or Videos/Theia).
 - The picture is rendered at Rack's screen frame rate, so a low setting in View > Frame rate makes video and recordings choppy.
 
